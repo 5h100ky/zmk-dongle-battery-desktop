@@ -151,10 +151,13 @@ If the browser blocks local-file access, serve the `web/` directory from
 localhost instead, for example with `python -m http.server 8000 --directory web`.
 The browser will ask for permission to access the serial port.
 
-The browser version has no tray icon or background refresh and only works while
-the page is open in a browser that supports Web Serial. Source 1 is the left half
-and source 2 is the right; values are the last entries saved by the firmware.
-Use the standalone app for tray indicators or background use.
+The browser version automatically refreshes while the page is open and the dongle
+is connected. It reads once after connecting, then uses the selected interval,
+which defaults to 1 hour and supports 1–10,080 minutes or 1–596 hours. It has no
+tray icon and cannot refresh in the background after the page is closed. Source 1
+is the left half and source 2 is the right; values are the last entries saved by
+the firmware, not live battery measurements. Use the standalone app for tray
+indicators or background use.
 
 ### Run from source
 

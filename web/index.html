@@ -16,6 +16,9 @@
       button { border: 0; border-radius: 8px; padding: 11px 16px; font: inherit; font-weight: 650; color: white; background: #3b82a0; cursor: pointer; }
       button.secondary { background: #303b46; }
       button:disabled { opacity: .5; cursor: not-allowed; }
+      .interval-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; color: #a7b3bd; }
+      .interval-controls input, .interval-controls select { border: 1px solid #46525e; border-radius: 6px; padding: 8px 10px; font: inherit; color: #e7edf2; background: #202932; }
+      .interval-controls input { width: 7rem; }
       .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
       .card { min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; border: 1px solid #343e48; border-radius: 14px; background: #1d242c; }
       .card h2 { margin: 0; color: #a7b3bd; font-size: .9rem; letter-spacing: .08em; }
@@ -38,6 +41,14 @@
         <button id="connect" disabled>Connect USB dongle</button>
         <button id="refresh" class="secondary" disabled>Refresh battery</button>
         <button id="disconnect" class="secondary" disabled>Disconnect</button>
+      </div>
+      <div class="interval-controls">
+        <label for="refresh-interval">Auto-refresh every</label>
+        <input id="refresh-interval" type="number" min="1" max="596" step="1" value="1" inputmode="numeric">
+        <select id="refresh-unit" aria-label="Auto-refresh time unit">
+          <option value="minutes">minutes</option>
+          <option value="hours" selected>hours</option>
+        </select>
       </div>
       <section class="cards" aria-label="Keyboard battery levels">
         <article class="card">
@@ -64,17 +75,22 @@
       </aside>
     </main>
     <script src="./protocol.js"></script>
+    <script src="./refresh.js"></script>
     <script>
       const connectButton = document.querySelector("#connect");
       const refreshButton = document.querySelector("#refresh");
       const disconnectButton = document.querySelector("#disconnect");
+      const refreshInterval = document.querySelector("#refresh-interval");
+      const refreshUnit = document.querySelector("#refresh-unit");
       const status = document.querySelector("#status");
 
       async function initialize() {
         const { StudioClient, readBatteryLevels } = window.ZmkBatteryProtocol;
+        const { maxRefreshInterval, refreshIntervalMilliseconds } = window.ZmkBatteryRefresh;
         let port = null;
         let client = null;
         let reading = false;
+        let refreshTimer = null;
 
         if (!("serial" in navigator)) {
           status.textContent = "Web Serial is unavailable. Open this page in Chrome or Edge over HTTPS.";
@@ -100,8 +116,41 @@
           disconnectButton.disabled = reading || !port;
         }
 
+        function updateRefreshLimit() {
+          const maximum = maxRefreshInterval(refreshUnit.value);
+          refreshInterval.max = String(maximum);
+          const value = refreshInterval.valueAsNumber;
+          if (Number.isFinite(value)) {
+            refreshInterval.value = String(Math.max(1, Math.min(maximum, value)));
+          }
+        }
+
+        function scheduleRefresh() {
+          clearTimeout(refreshTimer);
+          refreshTimer = null;
+          if (!client || reading) return;
+
+          try {
+            const delay = refreshIntervalMilliseconds(
+              refreshInterval.valueAsNumber,
+              refreshUnit.value,
+            );
+            refreshTimer = setTimeout(refresh, delay);
+          } catch (error) {
+            status.textContent = `Invalid auto-refresh interval: ${error.message}`;
+          }
+        }
+
+        function refreshDescription() {
+          const amount = refreshInterval.valueAsNumber;
+          const unit = refreshUnit.value;
+          return `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+        }
+
         async function refresh() {
           if (!client || reading) return;
+          clearTimeout(refreshTimer);
+          refreshTimer = null;
           reading = true;
           updateControls();
           status.textContent = "Reading battery history from the dongle…";
@@ -110,14 +159,24 @@
             for (const [source, entry] of levels) {
               if (source === 1 || source === 2) showLevel(source, entry.level);
             }
-            status.textContent = "Battery history updated.";
+            status.textContent = `Battery history updated. Next refresh in ${refreshDescription()}.`;
           } catch (error) {
             status.textContent = `Could not read the dongle: ${error.message}`;
           } finally {
             reading = false;
             updateControls();
+            scheduleRefresh();
           }
         }
+
+        refreshInterval.addEventListener("change", () => {
+          updateRefreshLimit();
+          scheduleRefresh();
+        });
+        refreshUnit.addEventListener("change", () => {
+          updateRefreshLimit();
+          scheduleRefresh();
+        });
 
         connectButton.addEventListener("click", async () => {
           try {
@@ -126,7 +185,8 @@
             await port.open({ baudRate: 115200, bufferSize: 4096 });
             client = new StudioClient(port);
             updateControls();
-            status.textContent = "Dongle connected. Read the stored battery history.";
+            status.textContent = "Dongle connected. Reading battery history automatically.";
+            void refresh();
           } catch (error) {
             port = null;
             client = null;
@@ -140,6 +200,8 @@
         disconnectButton.addEventListener("click", async () => {
           const oldClient = client;
           const oldPort = port;
+          clearTimeout(refreshTimer);
+          refreshTimer = null;
           port = null;
           client = null;
           updateControls();
@@ -156,6 +218,8 @@
 
         navigator.serial?.addEventListener("disconnect", (event) => {
           if (event.target !== port) return;
+          clearTimeout(refreshTimer);
+          refreshTimer = null;
           port = null;
           client = null;
           updateControls();
