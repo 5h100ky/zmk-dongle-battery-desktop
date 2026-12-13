@@ -5,11 +5,16 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "tests/test_web_protocol.mjs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -31,5 +36,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
