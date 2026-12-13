@@ -29,7 +29,7 @@ from .protocol import ProtocolError, read_battery_levels
 
 
 class BatteryReader(QThread):
-    succeeded = Signal(dict, str)
+    succeeded = Signal(object, str)
     failed = Signal(str)
 
     def __init__(self, port: str, display_name: str) -> None:
