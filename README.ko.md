@@ -96,6 +96,22 @@ macOS에서 앱을 차단하면 시스템 설정의 개인정보 보호 및 보�
 GitHub 로그인이 필요하며 보관 기간이 제한됩니다. 앱은 각 대상 OS에서 빌드되며,
 USB 연결과 실제 사용은 해당 컴퓨터에서 확인해야 합니다.
 
+### 브라우저에서 열기
+
+[웹 배터리 모니터](https://5h100ky.github.io/zmk-dongle-battery-desktop/)를 최신
+Chrome 또는 Edge에서 열고 **Connect USB dongle**을 누른 뒤 동글 포트를 선택하세요.
+웹 페이지는 GitHub Pages에서 정적 파일로 제공되며, 배터리 조회는 브라우저와 선택한
+USB 포트 사이에서 직접 이루어집니다. 시리얼 데이터는 서버로 전송되지 않습니다.
+사이트가 아직 게시되지 않았거나 GitHub Pages가 활성화되지 않은 저장소에서는
+저장소의 `web/` 폴더를 localhost 정적 서버로 제공해야 합니다(예:
+`python -m http.server 8000 --directory web`). 브라우저가 USB 포트 권한을 요청합니다.
+
+웹 버전은 트레이와 백그라운드 자동 새로 고침을 제공하지 않습니다. 브라우저가
+열려 있을 때만 사용할 수 있고, USB 시리얼을 지원하지 않는 브라우저에서는 실행되지
+않습니다. 출처 1은 왼쪽, 출처 2는 오른쪽 절반이며 표시값은 펌웨어가 마지막으로
+저장한 기록입니다. 트레이 표시나 백그라운드 실행이 필요하면 독립 실행형 앱을
+사용하세요.
+
 ### 소스에서 실행
 
 Python 3.10 이상이 필요합니다. 저장소를 다운로드하거나 clone한 뒤 저장소 루트에서 터미널을 여세요. 아래 명령은 저장소 안에 격리된 Python 가상 환경 `.venv`를 만들고 해당 환경의 Python을 직접 사용합니다. 가상 환경 활성화는 선택 사항입니다.
@@ -162,6 +178,7 @@ GitHub Actions의 **Build desktop apps**는 각 OS용 ZIP을 아티팩트로 생
 ```sh
 python -m pip install -e ".[test]"
 python -m pytest
+node --test tests/test_web_protocol.mjs
 ```
 
 ## 키보드 윤곽 및 저작자 표시

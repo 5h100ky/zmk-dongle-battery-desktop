@@ -139,6 +139,22 @@ download the ZIP from that run's **Artifacts** on GitHub Actions. Artifact
 downloads require a GitHub login and expire after the retention period.
 Builds are produced on each target OS; verify USB access on your own computer.
 
+### Open in a browser
+
+Open the [web battery monitor](https://5h100ky.github.io/zmk-dongle-battery-desktop/)
+in current Chrome or Edge, choose **Connect USB dongle**, and select the dongle's
+serial port. The static page is hosted on GitHub Pages and communicates directly
+between your browser and the USB port you choose; serial data is not uploaded to
+a server. If the site has not been published or Pages is not enabled for the
+repository, serve the `web/` directory from localhost instead, for example with
+`python -m http.server 8000 --directory web`. The browser will ask for permission
+to access the serial port.
+
+The browser version has no tray icon or background refresh and only works while
+the page is open in a browser that supports Web Serial. Source 1 is the left half
+and source 2 is the right; values are the last entries saved by the firmware.
+Use the standalone app for tray indicators or background use.
+
 ### Run from source
 
 Python 3.10 or newer is required. Download or clone this repository, then
@@ -247,6 +263,7 @@ notarized.
 ```sh
 python -m pip install -e ".[test]"
 python -m pytest
+node --test tests/test_web_protocol.mjs
 ```
 
 ## Keyboard outlines and attribution

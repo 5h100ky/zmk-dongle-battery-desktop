@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#151a20">
+    <title>ZMK Split Keyboard Battery</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #151a20; color: #e7edf2; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; }
+      main { width: min(840px, 100%); }
+      h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 2.2rem); }
+      .subtitle, #status { color: #a7b3bd; }
+      .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 16px; }
+      button { border: 0; border-radius: 8px; padding: 11px 16px; font: inherit; font-weight: 650; color: white; background: #3b82a0; cursor: pointer; }
+      button.secondary { background: #303b46; }
+      button:disabled { opacity: .5; cursor: not-allowed; }
+      .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .card { min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; border: 1px solid #343e48; border-radius: 14px; background: #1d242c; }
+      .card h2 { margin: 0; color: #a7b3bd; font-size: .9rem; letter-spacing: .08em; }
+      svg { width: min(100%, 290px); height: 145px; }
+      .outline { fill: #23303a; stroke: #71869a; stroke-width: 2; stroke-linejoin: round; }
+      .outline.low { fill: #3b2730; stroke: #e76f74; }
+      .level { font-size: 2.5rem; font-weight: 750; line-height: 1; }
+      .level.low { color: #e76f74; }
+      #status { min-height: 1.5em; margin: 18px 0 0; }
+      .help { margin-top: 20px; padding: 14px 16px; border: 1px solid #343e48; border-radius: 10px; color: #a7b3bd; font-size: .9rem; line-height: 1.5; }
+      .help a { color: #74c8e8; }
+      @media (max-width: 520px) { .cards { grid-template-columns: 1fr; } .card { min-height: 230px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ZMK Split Keyboard Battery</h1>
+      <p class="subtitle">Battery history reported by the left and right halves</p>
+      <div class="controls">
+        <button id="connect">Connect USB dongle</button>
+        <button id="refresh" class="secondary" disabled>Refresh battery</button>
+        <button id="disconnect" class="secondary" disabled>Disconnect</button>
+      </div>
+      <section class="cards" aria-label="Keyboard battery levels">
+        <article class="card">
+          <h2>LEFT HALF · SOURCE 1</h2>
+          <svg viewBox="0 0 200 130" aria-hidden="true">
+            <polygon class="outline" id="left-outline" points="10,22 32,12 168,12 187,24 181,82 156,98 124,108 55,101 26,85 16,56"></polygon>
+          </svg>
+          <div class="level" id="left-level">--%</div>
+        </article>
+        <article class="card">
+          <h2>RIGHT HALF · SOURCE 2</h2>
+          <svg viewBox="0 0 200 130" aria-hidden="true">
+            <polygon class="outline" id="right-outline" points="32,12 168,12 190,22 184,56 174,85 145,101 76,108 44,98 19,82 13,24"></polygon>
+          </svg>
+          <div class="level" id="right-level">--%</div>
+        </article>
+      </section>
+      <p id="status" role="status" aria-live="polite">Connect the dongle to read the latest saved battery history.</p>
+      <aside class="help">
+        This page communicates only with the USB serial port you choose. It does not send data to a server.
+        Use a browser with Web Serial support (Chrome or Edge recommended) over HTTPS or localhost.
+        Each battery value is the last history entry reported by the firmware, not a live measurement.
+        <span id="unsupported"></span>
+      </aside>
+    </main>
+    <script type="module">
+      import { StudioClient, readBatteryLevels } from "./protocol.mjs";
+
+      const connectButton = document.querySelector("#connect");
+      const refreshButton = document.querySelector("#refresh");
+      const disconnectButton = document.querySelector("#disconnect");
+      const status = document.querySelector("#status");
+      let port = null;
+      let client = null;
+      let reading = false;
+
+      if (!("serial" in navigator)) {
+        connectButton.disabled = true;
+        document.querySelector("#unsupported").textContent =
+          " Web Serial is unavailable in this browser; try current Chrome or Edge.";
+      }
+
+      function showLevel(source, level) {
+        const side = source === 1 ? "left" : "right";
+        const label = document.querySelector(`#${side}-level`);
+        const outline = document.querySelector(`#${side}-outline`);
+        label.textContent = level === undefined ? "--%" : `${level}%`;
+        label.classList.toggle("low", level !== undefined && level <= 20);
+        outline.classList.toggle("low", level !== undefined && level <= 20);
+      }
+
+      function updateControls() {
+        connectButton.disabled = reading || Boolean(port);
+        refreshButton.disabled = reading || !port;
+        disconnectButton.disabled = reading || !port;
+      }
+
+      async function refresh() {
+        if (!client || reading) return;
+        reading = true;
+        updateControls();
+        status.textContent = "Reading battery history from the dongle…";
+        try {
+          const levels = await readBatteryLevels(client);
+          for (const [source, entry] of levels) {
+            if (source === 1 || source === 2) showLevel(source, entry.level);
+          }
+          status.textContent = "Battery history updated.";
+        } catch (error) {
+          status.textContent = `Could not read the dongle: ${error.message}`;
+        } finally {
+          reading = false;
+          updateControls();
+        }
+      }
+
+      connectButton.addEventListener("click", async () => {
+        try {
+          status.textContent = "Choose the ZMK dongle's USB serial port…";
+          port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 115200, bufferSize: 4096 });
+          client = new StudioClient(port);
+          updateControls();
+          status.textContent = "Dongle connected. Read the stored battery history.";
+        } catch (error) {
+          port = null;
+          client = null;
+          status.textContent = `Could not connect: ${error.message}`;
+          updateControls();
+        }
+      });
+
+      refreshButton.addEventListener("click", refresh);
+
+      disconnectButton.addEventListener("click", async () => {
+        const oldClient = client;
+        const oldPort = port;
+        port = null;
+        client = null;
+        updateControls();
+        try {
+          if (oldClient) await oldClient.close();
+          if (oldPort?.readable || oldPort?.writable) await oldPort.close();
+          status.textContent = "Dongle disconnected.";
+        } catch (error) {
+          status.textContent = `Disconnected with an error: ${error.message}`;
+        } finally {
+          updateControls();
+        }
+      });
+
+      navigator.serial?.addEventListener("disconnect", (event) => {
+        if (event.target !== port) return;
+        port = null;
+        client = null;
+        updateControls();
+        status.textContent = "The dongle was disconnected.";
+      });
+    </script>
+  </body>
+</html>
