@@ -1,74 +1,227 @@
 # ZMK Dongle Battery Desktop
 
-A Windows and macOS desktop app for viewing the battery levels of the left and
-right halves of a ZMK split keyboard. The USB dongle is powered by the host and
-relays battery-history data from both keyboard halves over BLE.
+A Windows and macOS app that reads the most recent battery-history entries
+from both halves of a ZMK split keyboard through its USB dongle. The dongle
+acts as the ZMK split central and relays the halves' data over BLE. The app
+uses the dongle's USB serial port and custom ZMK Studio RPC; it does not
+display the dongle's own battery level or measure live voltage.
 
-The app reads the dongle over USB serial using ZMK Studio RPC. It does not read
-the dongle's battery level. Reported values are the latest battery-history
-entries recorded by each keyboard half, not live voltage measurements.
+It supports Corne, Sweep, Lily58, Sofle, and generic illustrative outlines,
+manual refresh, adjustable polling, and an optional system tray.
 
-## Features
+## 1. Prepare the keyboard firmware
 
-- Windows and macOS support through a cross-platform USB serial library.
-- Left/right battery cards with vector outlines for Corne, Sweep, Lily58, Sofle,
-  and a generic split layout.
-- A custom polling interval. The default is 60 minutes; choose any number of
-  minutes or hours instead of a fixed set of presets.
-- Manual refresh and optional system-tray operation.
-- USB serial port selection when multiple devices are present.
+This application does **not** create or flash firmware. Standard ZMK firmware
+alone is not sufficient. You need a working dongle-central split setup, a
+compatible ZMK fork with custom Studio RPC, and the battery-history module on
+the dongle **and** both halves. Start with the ZMK configuration repository
+for your own hardware, and back it up before changing its manifest or flashing.
 
-## Firmware requirements
+The following is an integration example, not a complete configuration for
+every keyboard. See the [battery-history module](https://github.com/cormoran/zmk-module-battery-history)
+and the [original implementation's firmware requirements](https://github.com/ericklv/zmk-dongle-battery-dux-shell#firmware).
+The module and fork evolve: use mutually compatible revisions and pin tested
+commits in your own configuration for reproducible builds.
 
-The dongle must run a ZMK build that supports the custom Studio RPC protocol
-and exposes the `zmk__battery_history` subsystem. The dongle and both keyboard
-halves must have the battery-history module enabled; the halves relay their
-history through the dongle.
+### Add the module and compatible ZMK fork
 
-The original implementation documents the expected firmware configuration and
-module at [ericklv/zmk-dongle-battery-dux-shell](https://github.com/ericklv/zmk-dongle-battery-dux-shell#requirements).
-The app cannot enable this firmware feature on an already-built keyboard.
+Merge the following into your existing `config/west.yml` manifest. Keep your
+other required remotes and projects, and replace the existing `zmk` project
+entry rather than adding a second one:
 
-## Run from source
-
-Requires Python 3.10 or newer.
-
-```bash
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS:
-source .venv/bin/activate
-python -m pip install -e .
-python -m zmk_dongle_battery
+```yaml
+manifest:
+  remotes:
+    - name: cormoran
+      url-base: https://github.com/cormoran
+  projects:
+    - name: zmk-module-battery-history
+      remote: cormoran
+      revision: main
+    - name: zmk
+      remote: cormoran
+      revision: main+dya
+      import:
+        file: app/west.yml
+  self:
+    path: config
 ```
 
-Select the USB serial port exposed by the dongle, choose the keyboard layout,
-and press **Refresh**. The app remembers the selected layout and polling
-interval. If the dongle is not listed, use **Rescan** after connecting it.
+`main+dya` is an example custom-protocol fork revision documented by the
+original implementation, not a guarantee of compatibility with future module
+revisions. Resolve and pin a compatible pair before relying on a build.
 
-Close the window to keep the app available in the system tray; use the tray
-menu's **Quit** action to exit. If another program (such as ZMK Studio) has the
-serial port open, close it before refreshing.
+### Configure all three firmware builds
+
+Add these options to the configuration applied to **each** of the dongle,
+left half, and right half:
+
+```conf
+CONFIG_ZMK_BATTERY_REPORTING=y
+CONFIG_SETTINGS=y
+CONFIG_ZMK_BATTERY_HISTORY=y
+CONFIG_ZMK_SPLIT_RELAY_EVENT=y
+```
+
+Additionally, apply these options to the **dongle central**:
+
+```conf
+CONFIG_ZMK_STUDIO=y
+CONFIG_ZMK_BATTERY_HISTORY_STUDIO_RPC=y
+```
+
+Put the options in the appropriate `.conf` files for your configuration. A
+shared `config/<keyboard>.conf` may apply to all builds, while a
+dongle-specific shield `.conf` can hold the Studio options; exact file names
+and layering depend on your board/shield setup. Do not copy placeholder
+names literally. Check the build's final `zephyr/.config` or build logs to
+confirm the options actually took effect. The halves also need working
+board-specific battery sensing and reporting; the module cannot add a
+missing battery sensor.
+
+Enable the `studio-rpc-usb-uart` snippet on the dongle build so it exposes
+Studio over USB. For example, add `snippet` to the **existing dongle entry**
+in your `build.yaml` (some configurations use `build.yml`):
+
+```yaml
+include:
+  - board: <your-dongle-board>
+    shield: <your-dongle-shield>
+    snippet: studio-rpc-usb-uart
+  - board: <your-left-board>
+    shield: <your-left-shield>
+  - board: <your-right-board>
+    shield: <your-right-shield>
+```
+
+Preserve any other fields and shields required by your actual build. If Studio
+locking is enabled and the dongle reports `unlock required`, use your
+firmware's configured Studio unlock behavior before connecting; this app
+does not unlock the dongle.
+
+### Build, flash, and check
+
+1. Commit and push your ZMK configuration and run its usual ZMK GitHub Actions
+   build, or build locally using your existing ZMK/west setup. Inspect errors
+   and Kconfig warnings; resolve dependency or revision incompatibilities
+   instead of assuming the options were enabled.
+2. Download the build artifacts and flash the matching dongle, left, and
+   right firmware to their respective controllers using your board's normal
+   bootloader procedure. Do not flash one board's image to another. See the
+   [ZMK build and flash guide](https://zmk.dev/docs/user-setup).
+3. Power both halves and establish their normal split connection to the
+   dongle. Allow each half to record a battery-history entry. Plug the dongle
+   into the computer with a **data-capable** USB cable.
+4. Confirm the dongle exposes a USB serial port and that the app can read
+   both halves as described below. A successful firmware build alone does not
+   prove that the correct images were flashed or that BLE relay works.
+
+History updates depend on the module's recording interval and thresholds.
+Its `CONFIG_ZMK_BATTERY_SKIP_IF_USB_POWERED` option is enabled by default
+when applicable, so charging over USB may leave the displayed entry stale.
+Unplug the half and allow a new entry to be recorded; optionally configure
+that option to `n` on the halves if recording while USB-powered is desired.
+See the module's Kconfig for the options and defaults for your pinned revision.
+
+## 2. Run on the computer
+
+Python 3.10 or newer is required. Download or clone this repository, then
+open a terminal in its root directory. The following commands create an
+isolated Python virtual environment **inside this repository** and use its
+Python directly; activation is optional.
+
+### Windows (PowerShell)
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m zmk_dongle_battery
+```
+
+If `py -3` selects a Python older than 3.10, use a Python 3.10+ installation
+explicitly. If the dongle does not appear as a COM port, check Device Manager,
+the USB cable, the flashed firmware and the board/vendor's driver instructions.
+
+### macOS (Terminal)
+
+```sh
+python3 --version
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m zmk_dongle_battery
+```
+
+Use a Python 3.10+ interpreter if `python3 --version` is older. To activate
+the environment instead, run `source .venv/bin/activate`, then use `python`
+and `python -m pip`; run `deactivate` when finished. No administrator
+privileges should be needed to install into the virtual environment.
+
+### macOS host with a virtual machine
+
+A Python virtual environment is not a virtual machine and does not change USB
+ownership. For Windows in Parallels, VMware, UTM, or another VM, install and
+run the app **inside the guest** using the Windows instructions, and attach
+the physical dongle's USB device to that guest using the VM's USB passthrough
+controls. Merely sharing the keyboard as an input device is not sufficient:
+the guest must see its Studio serial interface as a COM port. USB passthrough
+availability and drivers depend on the VM and guest. The dongle generally
+cannot be used by a host serial client and guest serial client at the same
+time. Alternatively, leave the dongle attached to macOS and run the macOS
+app on the host. A Linux guest is not a supported target of this app.
+
+### Connect and use
+
+1. Close ZMK Studio or any other program using the dongle's serial port.
+2. Open the app, connect the dongle, and press **Rescan** if needed. Select
+   its port (`COM...` on Windows, usually `/dev/cu.usbmodem...` on macOS).
+   If several ports are listed, compare with the device disconnected.
+3. Choose the illustrative layout and press **Refresh now**. The first read
+   may take several seconds while the app retries dropped BLE relay entries.
+4. Set the refresh interval in minutes or hours. The app saves the chosen
+   layout, port, and interval. The limits are 1-10,080 minutes or 1-596
+   hours. Closing the window hides it in the tray when a tray is available;
+   use the tray's **Quit** action to exit. Otherwise closing exits the app.
+
+The app treats source 1 as left and source 2 as right. Source IDs identify
+split peripherals, not an independently verified physical side: if the
+halves appear reversed, check your firmware's split source assignment.
+This app currently has no side-swap setting. A missing half is shown as
+`--%`; values are the last entries received, not necessarily current levels.
+
+### Troubleshooting
+
+- **No port:** check the cable, power, USB data connection, Studio USB snippet,
+  drivers, and, for a VM, passthrough to the machine running the app.
+- **Port busy or no reply:** close other serial/Studio clients, select the
+  dongle's port, and retry. Unlock Studio if your firmware requires it.
+- **Battery history is not enabled:** check the dongle's module, custom ZMK
+  fork, and Studio RPC Kconfig in the actual flashed build.
+- **One or both halves missing:** wake and connect both halves to the dongle;
+  check battery reporting, module and relay settings on all three devices.
+  Wait for history to be recorded and retry. The app retries up to five times.
+- **Level is stale after charging:** the latest history entry may predate
+  charging; see the USB-powered recording option above. Failed refreshes leave
+  the last displayed values in place and show an error in the status area.
 
 ## Build standalone apps
 
-PyInstaller can package the app on its target operating system:
+On the **target OS**, install the build extra and run PyInstaller from the
+repository root (use `.\.venv\Scripts\python.exe` on Windows):
 
-```bash
-python -m pip install -e ".[build]"
-pyinstaller --noconfirm --clean --windowed --name ZmkDongleBattery \
-  src/zmk_dongle_battery/__main__.py
+```sh
+.venv/bin/python -m pip install -e ".[build]"
+.venv/bin/python -m PyInstaller --noconfirm --clean --windowed --name ZmkDongleBattery src/zmk_dongle_battery/__main__.py
 ```
 
-Build on Windows for a Windows executable and on macOS for a macOS app bundle.
-The GitHub Actions workflow builds both platforms and tests the protocol code.
+The output is under `dist/`. Build separately on Windows and macOS; a build on
+one platform is not a cross-compiled binary for the other. Packaging and USB
+access still need to be verified on each target machine.
 
 ## Development
 
-```bash
+```sh
 python -m pip install -e ".[test]"
-pytest
+python -m pytest
 ```
 
 ## Keyboard outlines and attribution

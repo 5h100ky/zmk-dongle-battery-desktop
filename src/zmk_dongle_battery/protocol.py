@@ -240,7 +240,19 @@ class StudioClient:
         request = encode_fields(
             (CUSTOM_CALL, encode_fields((1, subsystem_index), (2, GET_HISTORY)))
         )
-        self.call(request, cancelled=cancelled)
+        call_response = self.call(request, cancelled=cancelled)
+        raw_call = first(call_response, CUSTOM_CALL)
+        if raw_call is not None:
+            payload = first(decode_fields(_as_bytes(raw_call)), 2)
+            if payload is not None:
+                error = first(decode_fields(_as_bytes(payload)), 1)
+                if error is not None:
+                    message = _as_bytes(
+                        first(decode_fields(_as_bytes(error)), 1, b"")
+                    ).decode("utf-8", errors="replace")
+                    raise ProtocolError(
+                        f"Battery history request failed: {message or 'unknown error'}"
+                    )
 
         latest: dict[int, dict[str, int]] = {}
         last_seen = time.monotonic()
@@ -285,11 +297,15 @@ def read_battery_levels(
             raise ProtocolError("Reading canceled")
         try:
             for source, entry in client.read_history(cancelled=cancelled).items():
-                if source not in latest or entry["index"] > latest[source]["index"]:
+                if source in (1, 2) and (
+                    source not in latest or entry["index"] > latest[source]["index"]
+                ):
                     latest[source] = entry
             if 1 in latest and 2 in latest:
                 return latest
         except ProtocolError as error:
+            if cancelled and cancelled():
+                raise ProtocolError("Reading canceled") from error
             errors.append(str(error))
             if "Battery history is not enabled" in str(error):
                 raise
