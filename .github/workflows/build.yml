@@ -1,0 +1,68 @@
+name: Build desktop apps
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: macos-15
+            platform: macos-arm64
+          - os: macos-15-intel
+            platform: macos-intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[build,test]"
+      - run: python -m pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - if: matrix.platform == 'windows'
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name ZmkDongleBattery src/zmk_dongle_battery/__main__.py
+          New-Item -ItemType Directory package
+          Copy-Item dist/ZmkDongleBattery.exe, LICENSE, THIRD_PARTY_NOTICES.md package/
+          Copy-Item -Recurse licenses package/
+          Compress-Archive -Path package/* -DestinationPath ZmkDongleBattery-windows.zip
+      - if: startsWith(matrix.platform, 'macos-')
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name ZmkDongleBattery src/zmk_dongle_battery/__main__.py
+          mkdir package
+          cp -R dist/ZmkDongleBattery.app LICENSE THIRD_PARTY_NOTICES.md licenses package/
+          ditto -c -k --sequesterRsrc --keepParent package ZmkDongleBattery-${{ matrix.platform }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZmkDongleBattery-${{ matrix.platform }}
+          path: ZmkDongleBattery-${{ matrix.platform }}.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

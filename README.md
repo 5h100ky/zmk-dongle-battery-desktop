@@ -125,6 +125,22 @@ See the module's Kconfig for the options and defaults for your pinned revision.
 
 ## 2. Run on the computer
 
+### Standalone app
+
+If a build is available under [Releases](../../releases), download the ZIP for
+your OS, extract it, and open `ZmkDongleBattery.exe` on Windows or
+`ZmkDongleBattery.app` on macOS. Choose `macos-arm64` for Apple Silicon or
+`macos-intel` for Intel Macs. Python is not required. The builds are unsigned
+and not notarized, so Windows or macOS may display a security warning. If macOS
+blocks the app, check Privacy & Security in System Settings.
+
+If there is no release yet, after a successful **Build desktop apps** run,
+download the ZIP from that run's **Artifacts** on GitHub Actions. Artifact
+downloads require a GitHub login and expire after the retention period.
+Builds are produced on each target OS; verify USB access on your own computer.
+
+### Run from source
+
 Python 3.10 or newer is required. Download or clone this repository, then
 open a terminal in its root directory. The following commands create an
 isolated Python virtual environment **inside this repository** and use its
@@ -179,8 +195,12 @@ app on the host. A Linux guest is not a supported target of this app.
    may take several seconds while the app retries dropped BLE relay entries.
 4. Set the refresh interval in minutes or hours. The app saves the chosen
    layout, port, and interval. The limits are 1-10,080 minutes or 1-596
-   hours. Closing the window hides it in the tray when a tray is available;
-   use the tray's **Quit** action to exit. Otherwise closing exits the app.
+   hours. When a system tray is available, minimizing or closing hides the
+   window there. The `L` and `R` icon numbers are the left and right battery
+   percentages; `--` means no entry is available. The tray menu and tooltips
+   also show the values. Choose **Open** from the tray menu to restore the
+   window, and use **Quit** to exit. Without a tray, minimizing behaves
+   normally and closing exits the app.
 
 The app treats source 1 as left and source 2 as right. Source IDs identify
 split peripherals, not an independently verified physical side: if the
@@ -216,6 +236,11 @@ repository root (use `.\.venv\Scripts\python.exe` on Windows):
 The output is under `dist/`. Build separately on Windows and macOS; a build on
 one platform is not a cross-compiled binary for the other. Packaging and USB
 access still need to be verified on each target machine.
+
+The **Build desktop apps** GitHub Actions workflow produces ZIP artifacts for
+each OS. Pushing a tag beginning with `v` creates a release with those ZIPs
+after all three builds succeed. The generated apps are unsigned and not
+notarized.
 
 ## Development
 

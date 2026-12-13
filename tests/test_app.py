@@ -80,3 +80,49 @@ def test_worker_delivers_battery_levels_to_window(tmp_path, monkeypatch, qt_app)
     assert window.left_card.level.text() == "87%"
     assert window.right_card.level.text() == "92%"
     window.close()
+
+
+def test_tray_levels_minimize_restore_and_failed_refresh(tmp_path, monkeypatch, qt_app):
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    monkeypatch.setattr(app, "QSettings", lambda *args: settings)
+    monkeypatch.setattr(app.QSystemTrayIcon, "isSystemTrayAvailable", lambda: True)
+    monkeypatch.setattr(app.QSystemTrayIcon, "isVisible", lambda self: True)
+    monkeypatch.setattr(app.list_ports, "comports", lambda: [])
+    window = app.MainWindow()
+    window.show()
+    qt_app.processEvents()
+
+    assert all(action.text() == "Left: --%" for action in window._tray_level_actions["Left"])
+    window._read_succeeded({1: {"level": 100}, 2: {"level": 15}}, "dongle")
+    assert window._trays["Left"].toolTip().endswith("Left: 100%")
+    assert all(action.text() == "Right: 15%" for action in window._tray_level_actions["Right"])
+    assert not window._trays["Right"].icon().isNull()
+
+    window._read_failed("disconnected")
+    assert all(action.text() == "Left: 100%" for action in window._tray_level_actions["Left"])
+    window._read_succeeded({1: {"level": 85}}, "dongle")
+    assert all(action.text() == "Right: --%" for action in window._tray_level_actions["Right"])
+
+    window.showMinimized()
+    qt_app.processEvents()
+    qt_app.processEvents()
+    assert not window.isVisible()
+    window._show_window()
+    assert window.isVisible()
+    assert not window.isMinimized()
+    monkeypatch.setattr(app.QSystemTrayIcon, "isVisible", lambda self: False)
+    window.close()
+
+
+def test_minimize_without_tray_does_not_hide_window(tmp_path, monkeypatch, qt_app):
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    monkeypatch.setattr(app, "QSettings", lambda *args: settings)
+    monkeypatch.setattr(app.QSystemTrayIcon, "isSystemTrayAvailable", lambda: False)
+    monkeypatch.setattr(app.list_ports, "comports", lambda: [])
+    window = app.MainWindow()
+    window.show()
+    window.showMinimized()
+    qt_app.processEvents()
+    assert window.isVisible()
+    assert window.isMinimized()
+    window.close()

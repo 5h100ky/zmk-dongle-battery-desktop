@@ -5,8 +5,8 @@ import threading
 
 import serial
 from serial.tools import list_ports
-from PySide6.QtCore import QPointF, QSettings, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPolygonF
+from PySide6.QtCore import QEvent, QPointF, QRect, QSettings, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSpinBox,
-    QStyle,
     QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
@@ -106,24 +105,32 @@ class KeyboardOutline(QWidget):
         painter.setPen(QPen(border_color, 2.2))
         painter.drawPolygon(outline)
 
-        painter.setBrush(QColor("#c4d2dc"))
-        painter.setPen(QPen(QColor("#17212a"), 1.0))
-        key_width = scale * 0.085
-        key_height = scale * 0.085
-        for row in shape["rows"]:
-            for center in row:
-                if self.side == "Right":
-                    center = (1.0 - center[0], center[1])
-                x, y = point(center)
-                painter.drawRoundedRect(
-                    x - key_width / 2,
-                    y - key_height / 2,
-                    key_width,
-                    key_height,
-                    2.5,
-                    2.5,
-                )
         painter.end()
+
+
+def battery_tray_icon(side: str, level: int | None) -> QIcon:
+    pixmap = QPixmap(64, 64)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor("#b33a40" if level is not None and level <= 20 else "#275f78"))
+    painter.drawRoundedRect(1, 1, 62, 62, 8, 8)
+    painter.setPen(QColor("white"))
+    font = QFont()
+    font.setBold(True)
+    font.setPixelSize(22)
+    painter.setFont(font)
+    painter.drawText(QRect(0, 1, 64, 25), Qt.AlignmentFlag.AlignCenter, side[0])
+    font.setPixelSize(25 if level is None or level < 100 else 21)
+    painter.setFont(font)
+    painter.drawText(
+        QRect(0, 25, 64, 37),
+        Qt.AlignmentFlag.AlignCenter,
+        "--" if level is None else str(level),
+    )
+    painter.end()
+    return QIcon(pixmap)
 
 
 class BatteryCard(QFrame):
@@ -166,7 +173,8 @@ class MainWindow(QMainWindow):
         self.settings = QSettings("sbaek293", "ZmkDongleBattery")
         self.worker: BatteryReader | None = None
         self._quitting = False
-        self._tray: QSystemTrayIcon | None = None
+        self._trays: dict[str, QSystemTrayIcon] = {}
+        self._tray_levels: dict[str, int | None] = {"Left": None, "Right": None}
 
         self.setWindowTitle("ZMK Dongle Battery")
         self.setMinimumSize(610, 610)
@@ -263,22 +271,40 @@ class MainWindow(QMainWindow):
         )
 
     def _setup_tray(self) -> None:
-        self._tray = QSystemTrayIcon(self)
-        self._tray.setIcon(
-            QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
-        )
-        self._tray.setToolTip("ZMK Dongle Battery")
-        menu = QMenu(self)
-        open_action = menu.addAction("Open")
-        open_action.triggered.connect(self._show_window)
-        refresh_action = menu.addAction("Refresh now")
-        refresh_action.triggered.connect(self.refresh)
-        menu.addSeparator()
-        quit_action = menu.addAction("Quit")
-        quit_action.triggered.connect(self._quit)
-        self._tray.setContextMenu(menu)
-        self._tray.activated.connect(self._tray_activated)
-        self._tray.show()
+        self._tray_level_actions = {"Left": [], "Right": []}
+        for side in ("Left", "Right"):
+            menu = QMenu(self)
+            for label in ("Left", "Right"):
+                action = menu.addAction("")
+                action.setEnabled(False)
+                self._tray_level_actions[label].append(action)
+            menu.addSeparator()
+            open_action = menu.addAction("Open")
+            open_action.triggered.connect(self._show_window)
+            refresh_action = menu.addAction("Refresh now")
+            refresh_action.triggered.connect(self.refresh)
+            menu.addSeparator()
+            quit_action = menu.addAction("Quit")
+            quit_action.triggered.connect(self._quit)
+            tray = QSystemTrayIcon(self)
+            tray.setContextMenu(menu)
+            tray.activated.connect(self._tray_activated)
+            self._trays[side] = tray
+        self._update_tray()
+        for tray in self._trays.values():
+            tray.show()
+
+    def _update_tray(self) -> None:
+        for side, tray in self._trays.items():
+            level = self._tray_levels[side]
+            text = "--%" if level is None else f"{level}%"
+            tray.setIcon(battery_tray_icon(side, level))
+            tray.setToolTip(f"ZMK Dongle Battery — {side}: {text}")
+            for action in self._tray_level_actions[side]:
+                action.setText(f"{side}: {text}")
+
+    def _tray_available(self) -> bool:
+        return any(tray.isVisible() for tray in self._trays.values())
 
     def _load_settings(self) -> None:
         profile = str(self.settings.value("keyboard_layout", "Corne"))
@@ -393,8 +419,12 @@ class MainWindow(QMainWindow):
         self.worker.start()
 
     def _read_succeeded(self, levels: dict, device_name: str) -> None:
-        self.left_card.set_level(levels.get(1, {}).get("level"))
-        self.right_card.set_level(levels.get(2, {}).get("level"))
+        left = levels.get(1, {}).get("level")
+        right = levels.get(2, {}).get("level")
+        self.left_card.set_level(left)
+        self.right_card.set_level(right)
+        self._tray_levels.update(Left=left, Right=right)
+        self._update_tray()
         self.status_label.setText(f"Updated just now — {device_name}")
 
     def _read_failed(self, error: str) -> None:
@@ -413,8 +443,18 @@ class MainWindow(QMainWindow):
         self.raise_()
         self.activateWindow()
 
+    def changeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and self.isMinimized():
+            if self._tray_available():
+                QTimer.singleShot(0, self._hide_if_minimized)
+
+    def _hide_if_minimized(self) -> None:
+        if self.isMinimized() and self._tray_available():
+            self.hide()
+
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
-        if self._tray and self._tray.isVisible() and not self._quitting:
+        if self._tray_available() and not self._quitting:
             self.hide()
             event.accept()
             return
@@ -430,8 +470,8 @@ class MainWindow(QMainWindow):
         if self.worker and self.worker.isRunning():
             self.worker.cancel()
             self.worker.wait(2500)
-        if self._tray:
-            self._tray.hide()
+        for tray in self._trays.values():
+            tray.hide()
         QApplication.quit()
 
 

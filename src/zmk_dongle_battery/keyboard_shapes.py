@@ -1,8 +1,8 @@
-"""Normalized traced board outlines and switch positions for the UI."""
+"""Normalized traced board outlines for the UI."""
 
 from __future__ import annotations
 
-# Polygon coordinates and key centers are fractions of the half-board bounds.
+# Polygon coordinates are fractions of the half-board bounds.
 SHAPES: dict[str, dict[str, object]] = {
     "Corne": {
         "left": [
@@ -20,10 +20,6 @@ SHAPES: dict[str, dict[str, object]] = {
             (0.562, 0.465), (0.958, 0.503),
         ],
         "aspect": 0.627,
-        "rows": [
-            [(0.15 + column * 0.14, 0.12 + row * 0.17) for column in range(6)]
-            for row in range(3)
-        ] + [[(0.7, 0.56), (0.83, 0.57), (0.95, 0.55)]],
     },
     "Sweep": {
         "left": [
@@ -41,12 +37,6 @@ SHAPES: dict[str, dict[str, object]] = {
             (0.518, 0.0),
         ],
         "aspect": 0.827,
-        "rows": [
-            [(0.08, 0.266), (0.252, 0.151), (0.423, 0.084), (0.593, 0.137), (0.765, 0.160)],
-            [(0.08, 0.428), (0.252, 0.313), (0.423, 0.247), (0.593, 0.299), (0.765, 0.323)],
-            [(0.08, 0.589), (0.252, 0.475), (0.423, 0.409), (0.593, 0.461), (0.765, 0.485)],
-            [(0.672, 0.719), (0.706, 0.589), (0.832, 0.775), (0.899, 0.672)],
-        ],
     },
     "Lily58": {
         "left": [
@@ -61,10 +51,6 @@ SHAPES: dict[str, dict[str, object]] = {
             (0.946, 0.639), (1.0, 0.123), (0.987, 0.104), (0.677, 0.041),
         ],
         "aspect": 0.734,
-        "rows": [
-            [(0.13 + column * 0.135, 0.1 + row * 0.14) for column in range(6)]
-            for row in range(4)
-        ] + [[(0.44, 0.63), (0.58, 0.64), (0.72, 0.65), (0.86, 0.63)]],
     },
     "Sofle": {
         "left": [
@@ -78,10 +64,6 @@ SHAPES: dict[str, dict[str, object]] = {
             (1.0, 0.253), (0.58, 0.067),
         ],
         "aspect": 0.742,
-        "rows": [
-            [(0.14 + column * 0.135, 0.13 + row * 0.15) for column in range(6)]
-            for row in range(4)
-        ] + [[(0.45, 0.66), (0.59, 0.68), (0.73, 0.69), (0.87, 0.67)]],
     },
     "Generic": {
         "left": [
@@ -95,9 +77,5 @@ SHAPES: dict[str, dict[str, object]] = {
             (0.05, 0.574), (0.01, 0.115),
         ],
         "aspect": 0.82,
-        "rows": [
-            [(0.14 + column * 0.14, 0.13 + row * 0.18) for column in range(6)]
-            for row in range(3)
-        ] + [[(0.62, 0.73), (0.78, 0.76), (0.9, 0.72)]],
     },
 }
