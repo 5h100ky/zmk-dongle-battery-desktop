@@ -1,33 +1,18 @@
 # ZMK Dongle Battery Desktop
 
-A Windows and macOS app that reads the most recent battery-history entries
-from both halves of a ZMK split keyboard through its USB dongle. The dongle
-acts as the ZMK split central and relays the halves' data over BLE. The app
-uses the dongle's USB serial port and custom ZMK Studio RPC; it does not
-display the dongle's own battery level or measure live voltage.
+ZMK 분할 키보드의 양쪽 절반에서 최신 배터리 기록을 읽어 보여주는 Windows 및 macOS용 데스크톱 앱입니다. USB 동글은 ZMK split central로 동작하며 BLE를 통해 각 절반의 데이터를 전달합니다. 앱은 동글의 USB 시리얼 포트와 사용자 지정 ZMK Studio RPC를 사용합니다. 동글 자체의 배터리 잔량을 표시하거나 실시간 전압을 측정하지는 않습니다.
 
-It supports Corne, Sweep, Lily58, Sofle, and generic illustrative outlines,
-manual refresh, adjustable polling, and an optional system tray.
+Corne, Sweep, Lily58, Sofle 및 일반 예시 키보드 윤곽을 지원하며, 수동 새로 고침, 주기 설정, 선택적 시스템 트레이 기능을 제공합니다.
 
-## 1. Prepare the keyboard firmware
+## 1. 키보드 펌웨어 준비
 
-This application does **not** create or flash firmware. Standard ZMK firmware
-alone is not sufficient. You need a working dongle-central split setup, a
-compatible ZMK fork with custom Studio RPC, and the battery-history module on
-the dongle **and** both halves. Start with the ZMK configuration repository
-for your own hardware, and back it up before changing its manifest or flashing.
+이 앱은 펌웨어를 생성하거나 플래시하지 않습니다. 기본 ZMK 펌웨어만으로는 사용할 수 없습니다. 동글 중심의 정상적인 split 구성, 사용자 지정 Studio RPC가 포함된 호환 ZMK 포크, 그리고 동글과 양쪽 키보드에 설치된 배터리 기록 모듈이 필요합니다. 사용하는 하드웨어의 ZMK 설정 저장소를 바탕으로 작업하고, 매니페스트를 변경하거나 펌웨어를 플래시하기 전에 백업하세요.
 
-The following is an integration example, not a complete configuration for
-every keyboard. See the [battery-history module](https://github.com/cormoran/zmk-module-battery-history)
-and the [original implementation's firmware requirements](https://github.com/ericklv/zmk-dongle-battery-dux-shell#firmware).
-The module and fork evolve: use mutually compatible revisions and pin tested
-commits in your own configuration for reproducible builds.
+아래 내용은 통합 예시이며 모든 키보드에 그대로 적용되는 완성 설정은 아닙니다. [배터리 기록 모듈](https://github.com/cormoran/zmk-module-battery-history)과 [원본 구현의 펌웨어 요구사항](https://github.com/ericklv/zmk-dongle-battery-dux-shell#firmware)을 참고하세요. 모듈과 포크는 변경될 수 있으므로 호환되는 버전을 사용하고, 재현 가능한 빌드를 위해 테스트한 커밋을 고정하세요.
 
-### Add the module and compatible ZMK fork
+### 모듈과 호환 ZMK 포크 추가
 
-Merge the following into your existing `config/west.yml` manifest. Keep your
-other required remotes and projects, and replace the existing `zmk` project
-entry rather than adding a second one:
+기존 `config/west.yml` 매니페스트에 아래 내용을 반영하세요. 이미 사용하는 다른 remote와 project는 유지하고, 기존 `zmk` project 항목을 교체하세요. `zmk` 항목을 중복으로 추가하지 마세요.
 
 ```yaml
 manifest:
@@ -47,14 +32,11 @@ manifest:
     path: config
 ```
 
-`main+dya` is an example custom-protocol fork revision documented by the
-original implementation, not a guarantee of compatibility with future module
-revisions. Resolve and pin a compatible pair before relying on a build.
+`main+dya`는 원본 구현에서 문서화한 사용자 지정 프로토콜 포크의 예시 revision이며, 향후 모듈 revision과의 호환성을 보장하지 않습니다. 빌드에 사용할 호환 조합을 확인하고 revision을 고정하세요.
 
-### Configure all three firmware builds
+### 펌웨어 빌드 3개 모두 설정
 
-Add these options to the configuration applied to **each** of the dongle,
-left half, and right half:
+동글, 왼쪽 절반, 오른쪽 절반 각각에 적용되는 설정에 다음 옵션을 추가하세요.
 
 ```conf
 CONFIG_ZMK_BATTERY_REPORTING=y
@@ -63,25 +45,16 @@ CONFIG_ZMK_BATTERY_HISTORY=y
 CONFIG_ZMK_SPLIT_RELAY_EVENT=y
 ```
 
-Additionally, apply these options to the **dongle central**:
+추가로 **동글 central**에는 다음 옵션을 적용하세요.
 
 ```conf
 CONFIG_ZMK_STUDIO=y
 CONFIG_ZMK_BATTERY_HISTORY_STUDIO_RPC=y
 ```
 
-Put the options in the appropriate `.conf` files for your configuration. A
-shared `config/<keyboard>.conf` may apply to all builds, while a
-dongle-specific shield `.conf` can hold the Studio options; exact file names
-and layering depend on your board/shield setup. Do not copy placeholder
-names literally. Check the build's final `zephyr/.config` or build logs to
-confirm the options actually took effect. The halves also need working
-board-specific battery sensing and reporting; the module cannot add a
-missing battery sensor.
+사용 중인 구성에 맞는 `.conf` 파일에 옵션을 넣으세요. 공유 `config/<keyboard>.conf`가 세 빌드 모두에 적용될 수 있고, Studio 옵션은 동글 전용 shield `.conf`에 둘 수 있습니다. 정확한 파일 이름과 설정 적용 순서는 보드 및 shield 구성에 따라 다릅니다. 예시의 자리표시자 이름을 그대로 복사하지 마세요. 옵션이 실제로 적용됐는지 빌드 결과의 `zephyr/.config` 또는 빌드 로그에서 확인하세요. 양쪽 키보드에는 보드에 맞는 배터리 감지와 보고 기능도 필요합니다. 모듈이 없는 배터리 센서를 만들어 주지는 않습니다.
 
-Enable the `studio-rpc-usb-uart` snippet on the dongle build so it exposes
-Studio over USB. For example, add `snippet` to the **existing dongle entry**
-in your `build.yaml` (some configurations use `build.yml`):
+동글 빌드에서 `studio-rpc-usb-uart` snippet을 활성화해 USB로 Studio에 연결할 수 있도록 하세요. 예를 들어 기존 `build.yaml`의 **동글 항목**에 `snippet`을 추가합니다(일부 구성에서는 파일명이 `build.yml`일 수 있습니다).
 
 ```yaml
 include:
@@ -94,41 +67,20 @@ include:
     shield: <your-right-shield>
 ```
 
-Preserve any other fields and shields required by your actual build. If Studio
-locking is enabled and the dongle reports `unlock required`, use your
-firmware's configured Studio unlock behavior before connecting; this app
-does not unlock the dongle.
+실제 빌드에 필요한 다른 필드와 shield는 유지하세요. Studio 잠금 기능이 활성화되어 동글에서 `unlock required`가 보고되면 연결 전에 펌웨어에서 설정한 Studio 잠금 해제 절차를 따르세요. 이 앱은 동글 잠금을 해제하지 않습니다.
 
-### Build, flash, and check
+### 빌드, 플래시 및 확인
 
-1. Commit and push your ZMK configuration and run its usual ZMK GitHub Actions
-   build, or build locally using your existing ZMK/west setup. Inspect errors
-   and Kconfig warnings; resolve dependency or revision incompatibilities
-   instead of assuming the options were enabled.
-2. Download the build artifacts and flash the matching dongle, left, and
-   right firmware to their respective controllers using your board's normal
-   bootloader procedure. Do not flash one board's image to another. See the
-   [ZMK build and flash guide](https://zmk.dev/docs/user-setup).
-3. Power both halves and establish their normal split connection to the
-   dongle. Allow each half to record a battery-history entry. Plug the dongle
-   into the computer with a **data-capable** USB cable.
-4. Confirm the dongle exposes a USB serial port and that the app can read
-   both halves as described below. A successful firmware build alone does not
-   prove that the correct images were flashed or that BLE relay works.
+1. ZMK 설정을 커밋하고 푸시한 다음 기존 ZMK GitHub Actions 빌드를 실행하거나, 기존 ZMK/west 환경을 사용해 로컬에서 빌드하세요. 오류와 Kconfig 경고를 확인하고, 옵션이 적용됐다고 가정하지 말고 의존성 또는 revision 호환성 문제를 해결하세요.
+2. 빌드 산출물을 내려받아 각각에 맞는 동글, 왼쪽, 오른쪽 펌웨어를 해당 컨트롤러에 플래시하세요. 보드의 일반 부트로더 절차를 사용하세요. 한 보드의 이미지를 다른 보드에 플래시하지 마세요. 자세한 내용은 [ZMK 빌드 및 플래시 안내](https://zmk.dev/docs/user-setup)를 참고하세요.
+3. 양쪽 절반의 전원을 켜고 동글과 정상적으로 split 연결을 구성하세요. 각 절반이 배터리 기록을 남길 때까지 기다립니다. 이후 **데이터 전송이 가능한** USB 케이블로 동글을 컴퓨터에 연결하세요.
+4. 동글에 USB 시리얼 포트가 나타나는지, 아래 설명대로 앱이 양쪽 절반의 데이터를 읽을 수 있는지 확인하세요. 펌웨어 빌드 성공만으로 올바른 이미지가 플래시되었거나 BLE relay가 동작한다고 볼 수는 없습니다.
 
-History updates depend on the module's recording interval and thresholds.
-Its `CONFIG_ZMK_BATTERY_SKIP_IF_USB_POWERED` option is enabled by default
-when applicable, so charging over USB may leave the displayed entry stale.
-Unplug the half and allow a new entry to be recorded; optionally configure
-that option to `n` on the halves if recording while USB-powered is desired.
-See the module's Kconfig for the options and defaults for your pinned revision.
+기록 갱신은 모듈의 기록 주기와 임계값에 따라 달라집니다. 해당되는 경우 모듈의 `CONFIG_ZMK_BATTERY_SKIP_IF_USB_POWERED` 옵션은 기본적으로 활성화되어 있으므로 USB로 충전 중이면 표시된 기록이 오래된 상태로 남을 수 있습니다. 절반 키보드의 USB 전원을 분리하고 새 기록이 저장될 때까지 기다리세요. USB 전원 연결 중에도 기록하려면 양쪽 절반에서 이 옵션을 `n`으로 설정할 수 있습니다. 사용 중인 revision의 옵션과 기본값은 모듈의 Kconfig를 참고하세요.
 
-## 2. Run on the computer
+## 2. 컴퓨터에서 앱 실행
 
-Python 3.10 or newer is required. Download or clone this repository, then
-open a terminal in its root directory. The following commands create an
-isolated Python virtual environment **inside this repository** and use its
-Python directly; activation is optional.
+Python 3.10 이상이 필요합니다. 저장소를 다운로드하거나 clone한 뒤 저장소 루트에서 터미널을 여세요. 아래 명령은 저장소 안에 격리된 Python 가상 환경 `.venv`를 만들고 해당 환경의 Python을 직접 사용합니다. 가상 환경 활성화는 선택 사항입니다.
 
 ### Windows (PowerShell)
 
@@ -138,11 +90,9 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m zmk_dongle_battery
 ```
 
-If `py -3` selects a Python older than 3.10, use a Python 3.10+ installation
-explicitly. If the dongle does not appear as a COM port, check Device Manager,
-the USB cable, the flashed firmware and the board/vendor's driver instructions.
+`py -3`이 Python 3.10보다 낮은 버전을 선택하면 Python 3.10 이상 설치 경로를 명시해 실행하세요. 동글이 COM 포트로 표시되지 않으면 장치 관리자, USB 케이블, 플래시된 펌웨어, 보드 또는 제조사의 드라이버 안내를 확인하세요.
 
-### macOS (Terminal)
+### macOS (터미널)
 
 ```sh
 python3 --version
@@ -151,89 +101,51 @@ python3 -m venv .venv
 .venv/bin/python -m zmk_dongle_battery
 ```
 
-Use a Python 3.10+ interpreter if `python3 --version` is older. To activate
-the environment instead, run `source .venv/bin/activate`, then use `python`
-and `python -m pip`; run `deactivate` when finished. No administrator
-privileges should be needed to install into the virtual environment.
+`python3 --version`이 3.10보다 낮으면 Python 3.10 이상 인터프리터를 사용하세요. 가상 환경을 활성화하려면 `source .venv/bin/activate`를 실행한 뒤 `python`과 `python -m pip`를 사용하고, 작업이 끝나면 `deactivate`를 실행하세요. 가상 환경에 설치하는 데 관리자 권한은 필요하지 않습니다.
 
-### macOS host with a virtual machine
+### 가상 머신에서 macOS 호스트 사용
 
-A Python virtual environment is not a virtual machine and does not change USB
-ownership. For Windows in Parallels, VMware, UTM, or another VM, install and
-run the app **inside the guest** using the Windows instructions, and attach
-the physical dongle's USB device to that guest using the VM's USB passthrough
-controls. Merely sharing the keyboard as an input device is not sufficient:
-the guest must see its Studio serial interface as a COM port. USB passthrough
-availability and drivers depend on the VM and guest. The dongle generally
-cannot be used by a host serial client and guest serial client at the same
-time. Alternatively, leave the dongle attached to macOS and run the macOS
-app on the host. A Linux guest is not a supported target of this app.
+Python 가상 환경은 가상 머신이 아니며 USB 장치 소유권을 바꾸지 않습니다. Parallels, VMware, UTM 또는 다른 VM에서 Windows를 사용하는 경우, **게스트 OS 안에** 앱을 설치하고 Windows 안내대로 실행한 다음 VM의 USB passthrough 설정으로 실제 동글을 게스트에 연결하세요. 키보드를 입력 장치로 공유하는 것만으로는 충분하지 않습니다. 앱을 실행하는 게스트에서 Studio 시리얼 인터페이스가 COM 포트로 보여야 합니다. USB passthrough 지원 여부와 드라이버는 VM 및 게스트 OS에 따라 다릅니다. 동글을 호스트와 게스트의 시리얼 클라이언트에서 동시에 사용할 수는 없습니다. 또는 동글을 macOS에 연결한 상태로 macOS 앱을 호스트에서 실행하세요. Linux 게스트는 지원 대상이 아닙니다.
 
-### Connect and use
+### 연결 및 사용
 
-1. Close ZMK Studio or any other program using the dongle's serial port.
-2. Open the app, connect the dongle, and press **Rescan** if needed. Select
-   its port (`COM...` on Windows, usually `/dev/cu.usbmodem...` on macOS).
-   If several ports are listed, compare with the device disconnected.
-3. Choose the illustrative layout and press **Refresh now**. The first read
-   may take several seconds while the app retries dropped BLE relay entries.
-4. Set the refresh interval in minutes or hours. The app saves the chosen
-   layout, port, and interval. The limits are 1-10,080 minutes or 1-596
-   hours. Closing the window hides it in the tray when a tray is available;
-   use the tray's **Quit** action to exit. Otherwise closing exits the app.
+1. ZMK Studio 또는 동글의 시리얼 포트를 사용하는 다른 프로그램을 종료하세요.
+2. 앱을 열고 동글을 연결한 다음, 필요하면 **Rescan**을 누르세요. 포트를 선택합니다(Windows에서는 `COM...`, macOS에서는 보통 `/dev/cu.usbmodem...`). 포트가 여러 개 표시되면 동글을 분리했을 때 목록과 비교하세요.
+3. 예시 키보드 배치를 선택하고 **Refresh now**를 누르세요. BLE relay에서 누락된 항목을 재시도하기 때문에 첫 조회에는 몇 초가 걸릴 수 있습니다.
+4. 새로 고침 주기를 분 또는 시간 단위로 설정하세요. 앱은 선택한 레이아웃, 포트, 주기를 저장합니다. 범위는 1~10,080분 또는 1~596시간입니다. 트레이를 사용할 수 있는 경우 창을 닫으면 앱이 트레이로 숨겨집니다. 완전히 종료하려면 트레이의 **Quit**을 사용하세요. 트레이를 사용할 수 없으면 창을 닫을 때 앱이 종료됩니다.
 
-The app treats source 1 as left and source 2 as right. Source IDs identify
-split peripherals, not an independently verified physical side: if the
-halves appear reversed, check your firmware's split source assignment.
-This app currently has no side-swap setting. A missing half is shown as
-`--%`; values are the last entries received, not necessarily current levels.
+앱은 source 1을 왼쪽, source 2를 오른쪽으로 표시합니다. source ID는 split 주변 장치를 식별하며 물리적인 좌우를 독립적으로 검증하지 않습니다. 양쪽이 반대로 보이면 펌웨어의 split source 할당을 확인하세요. 현재 앱에는 좌우 전환 설정이 없습니다. 한쪽 데이터가 없으면 `--%`로 표시됩니다. 표시되는 값은 마지막으로 수신한 기록이며 현재 배터리 잔량이 아닐 수도 있습니다.
 
-### Troubleshooting
+### 문제 해결
 
-- **No port:** check the cable, power, USB data connection, Studio USB snippet,
-  drivers, and, for a VM, passthrough to the machine running the app.
-- **Port busy or no reply:** close other serial/Studio clients, select the
-  dongle's port, and retry. Unlock Studio if your firmware requires it.
-- **Battery history is not enabled:** check the dongle's module, custom ZMK
-  fork, and Studio RPC Kconfig in the actual flashed build.
-- **One or both halves missing:** wake and connect both halves to the dongle;
-  check battery reporting, module and relay settings on all three devices.
-  Wait for history to be recorded and retry. The app retries up to five times.
-- **Level is stale after charging:** the latest history entry may predate
-  charging; see the USB-powered recording option above. Failed refreshes leave
-  the last displayed values in place and show an error in the status area.
+- **포트가 나타나지 않음:** 케이블, 전원, USB 데이터 연결, Studio USB snippet, 드라이버를 확인하세요. VM을 사용한다면 앱이 실행 중인 시스템으로 USB passthrough가 설정됐는지도 확인하세요.
+- **포트 사용 중 또는 응답 없음:** 다른 시리얼/Studio 프로그램을 종료하고 동글의 포트를 선택한 뒤 다시 시도하세요. 펌웨어에서 요구한다면 Studio 잠금을 해제하세요.
+- **배터리 기록이 활성화되지 않음:** 실제 플래시된 빌드에서 동글의 모듈, 사용자 지정 ZMK 포크 및 Studio RPC Kconfig를 확인하세요.
+- **한쪽 또는 양쪽 데이터가 없음:** 양쪽 키보드를 깨우고 동글에 연결하세요. 세 장치 모두의 배터리 보고, 모듈, relay 설정을 확인하세요. 기록이 저장될 때까지 기다린 뒤 다시 시도하세요. 앱은 최대 5회 재시도합니다.
+- **충전 후에도 값이 오래됨:** 최신 배터리 기록이 충전 전 기록일 수 있습니다. 위의 USB 전원 기록 옵션을 확인하세요. 새로 고침에 실패해도 화면에는 마지막 값이 유지되며 상태 영역에 오류가 표시됩니다.
 
-## Build standalone apps
+## 독립 실행형 앱 빌드
 
-On the **target OS**, install the build extra and run PyInstaller from the
-repository root (use `.\.venv\Scripts\python.exe` on Windows):
+**대상 운영체제에서** 빌드 추가 항목을 설치한 다음 저장소 루트에서 PyInstaller를 실행하세요(Windows에서는 `\.venv\Scripts\python.exe`를 사용합니다).
 
 ```sh
 .venv/bin/python -m pip install -e ".[build]"
 .venv/bin/python -m PyInstaller --noconfirm --clean --windowed --name ZmkDongleBattery src/zmk_dongle_battery/__main__.py
 ```
 
-The output is under `dist/`. Build separately on Windows and macOS; a build on
-one platform is not a cross-compiled binary for the other. Packaging and USB
-access still need to be verified on each target machine.
+결과물은 `dist/`에 생성됩니다. Windows와 macOS용 빌드는 각각 해당 운영체제에서 따로 수행하세요. 한 플랫폼에서 다른 플랫폼용으로 교차 컴파일되는 바이너리가 아닙니다. 패키징 및 USB 접근은 각 대상 컴퓨터에서 별도로 확인해야 합니다.
 
-## Development
+## 개발
 
 ```sh
 python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-## Keyboard outlines and attribution
+## 키보드 윤곽 및 저작자 표시
 
-Corne, Sofle, and Lily58 outline data is adapted from the outline definitions
-in the original Dux Shell widget. Sweep's simplified outline is traced from
-the Sweep v2.2 plate edge-cut design. See
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and `licenses/` for source
-and license notices. Keyboard outlines are illustrative and are not intended
-as manufacturing files.
+Corne, Sofle, Lily58 윤곽 데이터는 원본 Dux Shell 위젯의 윤곽 정의를 바탕으로 수정되었습니다. Sweep의 단순화된 윤곽은 Sweep v2.2 플레이트의 외곽선을 참고해 그렸습니다. 출처 및 라이선스 고지는 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)와 `licenses/`를 확인하세요. 키보드 윤곽은 설명용이며 제조용 도면이 아닙니다.
 
-## License
+## 라이선스
 
-This project is distributed under the GNU Affero General Public License
-version 3 or later. See [`LICENSE`](LICENSE).
+이 프로젝트는 GNU Affero General Public License 버전 3 이상으로 배포됩니다. 자세한 내용은 [`LICENSE`](LICENSE)를 참고하세요.
