@@ -1,0 +1,15 @@
+LICENSE
+README.md
+pyproject.toml
+src/zmk_dongle_battery/__init__.py
+src/zmk_dongle_battery/__main__.py
+src/zmk_dongle_battery/app.py
+src/zmk_dongle_battery/keyboard_shapes.py
+src/zmk_dongle_battery/protocol.py
+src/zmk_dongle_battery_desktop.egg-info/PKG-INFO
+src/zmk_dongle_battery_desktop.egg-info/SOURCES.txt
+src/zmk_dongle_battery_desktop.egg-info/dependency_links.txt
+src/zmk_dongle_battery_desktop.egg-info/entry_points.txt
+src/zmk_dongle_battery_desktop.egg-info/requires.txt
+src/zmk_dongle_battery_desktop.egg-info/top_level.txt
+tests/test_protocol.py

@@ -1,0 +1,2 @@
+[console_scripts]
+zmk-dongle-battery = zmk_dongle_battery.app:main

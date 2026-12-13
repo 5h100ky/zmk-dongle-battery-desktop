@@ -1,0 +1,8 @@
+PySide6>=6.6
+pyserial>=3.5
+
+[build]
+pyinstaller>=6.3
+
+[test]
+pytest>=8.0
