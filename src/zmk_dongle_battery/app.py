@@ -289,11 +289,18 @@ class MainWindow(QMainWindow):
 
         unit = str(self.settings.value("interval_unit", "hours"))
         unit_index = self.interval_combo.findData(unit)
+        self.interval_combo.blockSignals(True)
+        self.interval_spin.blockSignals(True)
         self.interval_combo.setCurrentIndex(unit_index if unit_index >= 0 else 1)
+        self.interval_spin.setMaximum(
+            596 if self.interval_combo.currentData() == "hours" else 10080
+        )
         default_value = 1 if unit == "hours" else 60
         self.interval_spin.setValue(
             self.settings.value("interval_value", default_value, type=int)
         )
+        self.interval_combo.blockSignals(False)
+        self.interval_spin.blockSignals(False)
         selected_port = str(self.settings.value("port", ""))
         if selected_port:
             self.port_combo.setProperty("preferredPort", selected_port)
@@ -347,9 +354,13 @@ class MainWindow(QMainWindow):
     def _port_changed(self, *_args) -> None:
         port = self.port_combo.currentData()
         if port:
+            self.port_combo.setProperty("preferredPort", port)
             self.settings.setValue("port", port)
 
     def _interval_changed(self, *_args) -> None:
+        self.interval_spin.setMaximum(
+            596 if self.interval_combo.currentData() == "hours" else 10080
+        )
         value = self.interval_spin.value()
         unit = self.interval_combo.currentData()
         self.settings.setValue("interval_value", value)
