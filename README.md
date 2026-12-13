@@ -1,7 +1,5 @@
 # ZMK Dongle Battery Desktop
 
-[한국어](README.ko.md)
-
 A Windows and macOS app that reads the most recent battery-history entries
 from both halves of a ZMK split keyboard through its USB dongle. The dongle
 acts as the ZMK split central and relays the halves' data over BLE. The app
