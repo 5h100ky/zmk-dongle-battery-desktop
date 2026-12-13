@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
+import "../web/protocol.js";
+
+const {
   decodeFields,
   Deframer,
   encodeFields,
   frame,
   StudioClient,
-} from "../web/protocol.js";
+} = globalThis.ZmkBatteryProtocol;
 
 test("frames and deframes data containing escaped control bytes", () => {
   const input = Uint8Array.of(0x00, 0xab, 0xac, 0xad, 0x7f);

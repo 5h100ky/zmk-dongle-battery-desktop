@@ -16,7 +16,7 @@ const META_ERRORS = [
   "encode failed",
 ];
 
-export function frame(data) {
+function frame(data) {
   const result = [SOF];
   for (const byte of data) {
     if (byte === SOF || byte === ESC || byte === EOF) result.push(ESC);
@@ -26,7 +26,7 @@ export function frame(data) {
   return Uint8Array.from(result);
 }
 
-export class Deframer {
+class Deframer {
   buffer = [];
   inside = false;
   escaped = false;
@@ -55,7 +55,7 @@ export class Deframer {
   }
 }
 
-export function encodeFields(fields) {
+function encodeFields(fields) {
   const result = [];
   for (const [field, value] of fields) {
     if (typeof value === "number") {
@@ -82,7 +82,7 @@ function appendVarint(target, number) {
   target.push(number);
 }
 
-export function decodeFields(data) {
+function decodeFields(data) {
   const fields = new Map();
   let offset = 0;
   const readVarint = () => {
@@ -146,7 +146,7 @@ function asInt(value, fallback = 0) {
   return value;
 }
 
-export class StudioClient {
+class StudioClient {
   constructor(port) {
     this.reader = port.readable.getReader();
     this.writer = port.writable.getWriter();
@@ -303,7 +303,7 @@ export class StudioClient {
   }
 }
 
-export async function readBatteryLevels(client, attempts = 5) {
+async function readBatteryLevels(client, attempts = 5) {
   const latest = new Map();
   const errors = [];
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -322,3 +322,12 @@ export async function readBatteryLevels(client, attempts = 5) {
   if (latest.size) return latest;
   throw new Error(errors.at(-1) ?? "No battery history was received from the keyboard halves");
 }
+
+globalThis.ZmkBatteryProtocol = {
+  Deframer,
+  StudioClient,
+  decodeFields,
+  encodeFields,
+  frame,
+  readBatteryLevels,
+};

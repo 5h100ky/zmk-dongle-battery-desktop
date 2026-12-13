@@ -146,9 +146,10 @@ in current Chrome or Edge, choose **Connect USB dongle**, and select the dongle'
 serial port. The static page is hosted on GitHub Pages and communicates directly
 between your browser and the USB port you choose; serial data is not uploaded to
 a server. If the site has not been published or Pages is not enabled for the
-repository, serve the `web/` directory from localhost instead, for example with
-`python -m http.server 8000 --directory web`. The browser will ask for permission
-to access the serial port.
+repository, you can open `index.html` from the downloaded artifact directly.
+If the browser blocks local-file access, serve the `web/` directory from
+localhost instead, for example with `python -m http.server 8000 --directory web`.
+The browser will ask for permission to access the serial port.
 
 The browser version has no tray icon or background refresh and only works while
 the page is open in a browser that supports Web Serial. Source 1 is the left half

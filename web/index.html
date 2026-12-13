@@ -63,6 +63,7 @@
         <span id="unsupported"></span>
       </aside>
     </main>
+    <script src="./protocol.js"></script>
     <script>
       const connectButton = document.querySelector("#connect");
       const refreshButton = document.querySelector("#refresh");
@@ -70,7 +71,7 @@
       const status = document.querySelector("#status");
 
       async function initialize() {
-        const { StudioClient, readBatteryLevels } = await import("./protocol.js");
+        const { StudioClient, readBatteryLevels } = window.ZmkBatteryProtocol;
         let port = null;
         let client = null;
         let reading = false;
