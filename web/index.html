@@ -35,7 +35,7 @@
       <h1>ZMK Split Keyboard Battery</h1>
       <p class="subtitle">Battery history reported by the left and right halves</p>
       <div class="controls">
-        <button id="connect">Connect USB dongle</button>
+        <button id="connect" disabled>Connect USB dongle</button>
         <button id="refresh" class="secondary" disabled>Refresh battery</button>
         <button id="disconnect" class="secondary" disabled>Disconnect</button>
       </div>
@@ -55,7 +55,7 @@
           <div class="level" id="right-level">--%</div>
         </article>
       </section>
-      <p id="status" role="status" aria-live="polite">Connect the dongle to read the latest saved battery history.</p>
+      <p id="status" role="status" aria-live="polite">Loading the battery monitor…</p>
       <aside class="help">
         This page communicates only with the USB serial port you choose. It does not send data to a server.
         Use a browser with Web Serial support (Chrome or Edge recommended) over HTTPS or localhost.
@@ -63,98 +63,108 @@
         <span id="unsupported"></span>
       </aside>
     </main>
-    <script type="module">
-      import { StudioClient, readBatteryLevels } from "./protocol.mjs";
-
+    <script>
       const connectButton = document.querySelector("#connect");
       const refreshButton = document.querySelector("#refresh");
       const disconnectButton = document.querySelector("#disconnect");
       const status = document.querySelector("#status");
-      let port = null;
-      let client = null;
-      let reading = false;
 
-      if (!("serial" in navigator)) {
-        connectButton.disabled = true;
-        document.querySelector("#unsupported").textContent =
-          " Web Serial is unavailable in this browser; try current Chrome or Edge.";
-      }
+      async function initialize() {
+        const { StudioClient, readBatteryLevels } = await import("./protocol.js");
+        let port = null;
+        let client = null;
+        let reading = false;
 
-      function showLevel(source, level) {
-        const side = source === 1 ? "left" : "right";
-        const label = document.querySelector(`#${side}-level`);
-        const outline = document.querySelector(`#${side}-outline`);
-        label.textContent = level === undefined ? "--%" : `${level}%`;
-        label.classList.toggle("low", level !== undefined && level <= 20);
-        outline.classList.toggle("low", level !== undefined && level <= 20);
-      }
-
-      function updateControls() {
-        connectButton.disabled = reading || Boolean(port);
-        refreshButton.disabled = reading || !port;
-        disconnectButton.disabled = reading || !port;
-      }
-
-      async function refresh() {
-        if (!client || reading) return;
-        reading = true;
-        updateControls();
-        status.textContent = "Reading battery history from the dongle…";
-        try {
-          const levels = await readBatteryLevels(client);
-          for (const [source, entry] of levels) {
-            if (source === 1 || source === 2) showLevel(source, entry.level);
-          }
-          status.textContent = "Battery history updated.";
-        } catch (error) {
-          status.textContent = `Could not read the dongle: ${error.message}`;
-        } finally {
-          reading = false;
-          updateControls();
+        if (!("serial" in navigator)) {
+          status.textContent = "Web Serial is unavailable. Open this page in Chrome or Edge over HTTPS.";
+          document.querySelector("#unsupported").textContent =
+            " Web Serial is unavailable in this browser; try current Chrome or Edge.";
+          return;
         }
-      }
+        connectButton.disabled = false;
+        status.textContent = "Connect the dongle to read the latest saved battery history.";
 
-      connectButton.addEventListener("click", async () => {
-        try {
-          status.textContent = "Choose the ZMK dongle's USB serial port…";
-          port = await navigator.serial.requestPort();
-          await port.open({ baudRate: 115200, bufferSize: 4096 });
-          client = new StudioClient(port);
+        function showLevel(source, level) {
+          const side = source === 1 ? "left" : "right";
+          const label = document.querySelector(`#${side}-level`);
+          const outline = document.querySelector(`#${side}-outline`);
+          label.textContent = level === undefined ? "--%" : `${level}%`;
+          label.classList.toggle("low", level !== undefined && level <= 20);
+          outline.classList.toggle("low", level !== undefined && level <= 20);
+        }
+
+        function updateControls() {
+          connectButton.disabled = reading || Boolean(port);
+          refreshButton.disabled = reading || !port;
+          disconnectButton.disabled = reading || !port;
+        }
+
+        async function refresh() {
+          if (!client || reading) return;
+          reading = true;
           updateControls();
-          status.textContent = "Dongle connected. Read the stored battery history.";
-        } catch (error) {
+          status.textContent = "Reading battery history from the dongle…";
+          try {
+            const levels = await readBatteryLevels(client);
+            for (const [source, entry] of levels) {
+              if (source === 1 || source === 2) showLevel(source, entry.level);
+            }
+            status.textContent = "Battery history updated.";
+          } catch (error) {
+            status.textContent = `Could not read the dongle: ${error.message}`;
+          } finally {
+            reading = false;
+            updateControls();
+          }
+        }
+
+        connectButton.addEventListener("click", async () => {
+          try {
+            status.textContent = "Choose the ZMK dongle's USB serial port…";
+            port = await navigator.serial.requestPort();
+            await port.open({ baudRate: 115200, bufferSize: 4096 });
+            client = new StudioClient(port);
+            updateControls();
+            status.textContent = "Dongle connected. Read the stored battery history.";
+          } catch (error) {
+            port = null;
+            client = null;
+            status.textContent = `Could not connect: ${error.message}`;
+            updateControls();
+          }
+        });
+
+        refreshButton.addEventListener("click", refresh);
+
+        disconnectButton.addEventListener("click", async () => {
+          const oldClient = client;
+          const oldPort = port;
           port = null;
           client = null;
-          status.textContent = `Could not connect: ${error.message}`;
           updateControls();
-        }
-      });
+          try {
+            if (oldClient) await oldClient.close();
+            if (oldPort?.readable || oldPort?.writable) await oldPort.close();
+            status.textContent = "Dongle disconnected.";
+          } catch (error) {
+            status.textContent = `Disconnected with an error: ${error.message}`;
+          } finally {
+            updateControls();
+          }
+        });
 
-      refreshButton.addEventListener("click", refresh);
-
-      disconnectButton.addEventListener("click", async () => {
-        const oldClient = client;
-        const oldPort = port;
-        port = null;
-        client = null;
-        updateControls();
-        try {
-          if (oldClient) await oldClient.close();
-          if (oldPort?.readable || oldPort?.writable) await oldPort.close();
-          status.textContent = "Dongle disconnected.";
-        } catch (error) {
-          status.textContent = `Disconnected with an error: ${error.message}`;
-        } finally {
+        navigator.serial?.addEventListener("disconnect", (event) => {
+          if (event.target !== port) return;
+          port = null;
+          client = null;
           updateControls();
-        }
-      });
+          status.textContent = "The dongle was disconnected.";
+        });
+      }
 
-      navigator.serial?.addEventListener("disconnect", (event) => {
-        if (event.target !== port) return;
-        port = null;
-        client = null;
-        updateControls();
-        status.textContent = "The dongle was disconnected.";
+      initialize().catch((error) => {
+        console.error("Could not initialize the battery monitor:", error);
+        status.textContent = `Could not load the battery monitor: ${error.message}. Reload the page and check the browser console.`;
       });
     </script>
   </body>

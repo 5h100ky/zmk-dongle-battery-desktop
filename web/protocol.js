@@ -254,9 +254,7 @@ export class StudioClient {
     }
 
     const notificationStart = this.notifications.length;
-    const customCall = encodeFields([
-      [1, encodeFields([[1, subsystemIndex], [2, Uint8Array.of(0x0a, 0x00)]])],
-    ]);
+    const customCall = encodeFields([[1, subsystemIndex], [2, Uint8Array.of(0x0a, 0x00)]]);
     const callResponse = await this.call(
       encodeFields([[CUSTOM_CALL, customCall]]),
     );

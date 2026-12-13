@@ -7,7 +7,7 @@ import {
   encodeFields,
   frame,
   StudioClient,
-} from "../web/protocol.mjs";
+} from "../web/protocol.js";
 
 test("frames and deframes data containing escaped control bytes", () => {
   const input = Uint8Array.of(0x00, 0xab, 0xac, 0xad, 0x7f);
@@ -56,6 +56,9 @@ test("reads battery history notifications from both sources", async () => {
         if (custom.has(1)) {
           responsePayload = encodeFields([[1, encodeFields([[1, subsystem]])]]);
         } else {
+          const call = decodeFields(custom.get(2)[0]);
+          assert.equal(call.get(1)[0], subsystemIndex);
+          assert.deepEqual(call.get(2)[0], Uint8Array.of(0x0a, 0x00));
           responsePayload = encodeFields([[2, new Uint8Array()]]);
           for (const [source, level] of [[1, 83], [2, 91]]) {
             const entry = encodeFields([[1, 123], [2, level]]);
