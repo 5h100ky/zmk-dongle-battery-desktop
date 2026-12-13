@@ -126,7 +126,7 @@ Python 가상 환경은 가상 머신이 아니며 USB 장치 소유권을 바�
 
 ## 독립 실행형 앱 빌드
 
-**대상 운영체제에서** 빌드 추가 항목을 설치한 다음 저장소 루트에서 PyInstaller를 실행하세요(Windows에서는 `\.venv\Scripts\python.exe`를 사용합니다).
+**대상 운영체제에서** 빌드 추가 항목을 설치한 다음 저장소 루트에서 PyInstaller를 실행하세요(Windows에서는 가상 환경의 Python 실행 파일을 사용하세요).
 
 ```sh
 .venv/bin/python -m pip install -e ".[build]"
